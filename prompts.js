@@ -39,15 +39,6 @@ const PROMPTS = [
     },
   },
   {
-    id: 'chancellor', q: "Name a Queen's chancellor (past or present)",
-    tiers: {
-      1: ['Shelagh Rogers|rogers', 'Murray Sinclair|sinclair'],
-      2: ['Sandford Fleming|sir sandford fleming|fleming', 'Peter Lougheed|lougheed', 'David Dodge|dodge', 'Jim Leech|james leech|leech'],
-      3: ['Robert Borden|sir robert borden|borden', 'Charles Baillie|baillie', 'Agnes Benidickson|benidickson', 'Roland Michener|michener', 'James Richardson|james armstrong richardson|richardson', 'Charles Dunning|dunning', 'John Stirling|stirling', 'James Douglas|douglas'],
-      4: ['John Cook|cook', 'Edward Beatty|sir edward beatty|beatty'],
-    },
-  },
-  {
     id: 'eng-program', q: 'Name a Smith Engineering undergraduate program',
     tiers: {
       1: ['Electrical Engineering|electrical|elec|ee', 'Mechanical Engineering|mechanical|mech', 'Civil Engineering|civil|civ', 'Chemical Engineering|chemical|chem|chee', 'Computer Engineering|computer|comp eng|cmpe|ce'],
