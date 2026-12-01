@@ -6,7 +6,7 @@ create table if not exists public.answers (
   day         text not null,          -- YYYY-MM-DD (Kingston time)
   prompt_id   text not null,          -- id from js/prompts.js
   answer_key  text,                   -- matched answer slug, null if not on the list
-  raw         text,                   -- what the player typed (for reviewing missing answers)
+  raw         text,                   -- matched answer as typed, or the wrong guesses ('a | b') on a miss
   player      text not null,          -- random id stored in the player's browser
   mode        text not null default 'daily'
 );
@@ -29,7 +29,7 @@ create policy "public can insert answers" on public.answers
     and char_length(day) = 10
     and char_length(prompt_id) <= 64
     and char_length(coalesce(answer_key, '')) <= 80
-    and char_length(coalesce(raw, '')) <= 80
+    and char_length(coalesce(raw, '')) <= 200
     and char_length(player) <= 64
   );
 

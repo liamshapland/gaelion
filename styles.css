@@ -107,3 +107,8 @@ input:focus { border-color: var(--gold); }
 .recap .ra b { color: var(--gold); font-weight: 700; margin-left: 4px; }
 .recap .rd { font-size: 12px; color: var(--muted); margin-top: 3px; }
 a { color: var(--gold); }
+
+.nope { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px; min-height: 26px; }
+.nope span { background: rgba(185, 14, 49, 0.25); border: 1px solid rgba(185, 14, 49, 0.6); color: #ffd6dd; border-radius: 999px; padding: 3px 10px; font-size: 13px; }
+input.shake { animation: shake 0.3s; border-color: var(--red); }
+@keyframes shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }

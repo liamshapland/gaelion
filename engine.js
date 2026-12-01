@@ -9,7 +9,6 @@ const TIERS = {
 };
 const MISS = { name: 'Miss', pts: 0, emoji: '⬛' };
 const ROUNDS = 7;
-const QUEENS_PER_DAY = 4;
 const SECONDS = 25;
 const LAUNCH_DAY = '2026-12-01';
 const TIMEZONE = 'America/Toronto';
@@ -132,19 +131,14 @@ function shuffle(arr, rand = Math.random) {
   return a;
 }
 
-// Each pool is shuffled once with a fixed seed and walked through in order,
-// so a prompt doesn't come back until the whole pool has been used.
+// The prompt bank is shuffled once with a fixed seed and walked through in
+// order, 7 a day, so a prompt doesn't come back until the bank has been used.
 function dailyPrompts(prompts, n) {
-  const take = (pool, count, offset) => {
-    const out = [];
-    for (let i = 0; i < count; i++) out.push(pool[(((offset + i) % pool.length) + pool.length) % pool.length]);
-    return out;
-  };
-  const queens = shuffle(prompts.filter((p) => p.cat === 'queens'), rng(1841));
-  const other = shuffle(prompts.filter((p) => p.cat !== 'queens'), rng(1916));
-  const q = Math.min(QUEENS_PER_DAY, queens.length);
-  const o = ROUNDS - q;
-  const picked = [...take(queens, q, (n - 1) * q), ...take(other, o, (n - 1) * o)];
+  const pool = shuffle(prompts, rng(1841));
+  const count = Math.min(ROUNDS, pool.length);
+  const start = (((n - 1) * count) % pool.length + pool.length) % pool.length;
+  const picked = [];
+  for (let i = 0; i < count; i++) picked.push(pool[(start + i) % pool.length]);
   return shuffle(picked, rng(n * 7919 + 13));
 }
 

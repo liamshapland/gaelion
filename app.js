@@ -34,7 +34,7 @@ async function sb(path, body, prefer) {
 }
 async function recordAnswer(day, promptId, answerKey, raw) {
   try {
-    await sb('answers', { day, prompt_id: promptId, answer_key: answerKey, raw: (raw || '').slice(0, 80), player: playerId(), mode: 'daily' }, 'return=minimal');
+    await sb('answers', { day, prompt_id: promptId, answer_key: answerKey, raw: (raw || '').slice(0, 200), player: playerId(), mode: 'daily' }, 'return=minimal');
   } catch { /* offline: ignore */ }
 }
 async function crowdShare(promptId, answerKey) {
@@ -68,7 +68,7 @@ function home() {
       <h1 class="logo">${esc(CONFIG.name)}</h1>
       <p class="tag">The daily Queen's trivia dive. Obvious answers float. Rare ones sink deep.</p>
       <ol class="rules">
-        <li><b>${ROUNDS} prompts</b>, <b>${SECONDS} seconds</b> each, one answer per prompt.</li>
+        <li><b>${ROUNDS} prompts</b>, <b>${SECONDS} seconds</b> each. Wrong guess? Keep trying until the clock runs out.</li>
         <li>Any correct answer scores, but <b>rarer answers score more</b>.</li>
         <li>Everyone gets the same dive each day. A new one drops at midnight Kingston time.</li>
       </ol>
@@ -115,12 +115,26 @@ function showPrompt() {
         <input id="ans" maxlength="60" placeholder="Type your answer…" autocapitalize="off" spellcheck="false" />
         <button class="btn primary" type="submit">Dive</button>
       </form>
+      <div id="nope" class="nope" aria-live="polite"></div>
       <div id="secs" class="secs">${SECONDS}</div>
     </section>`;
+  S.wrong = [];
   const input = $('#ans');
   input.focus();
-  $('#f').addEventListener('submit', (e) => { e.preventDefault(); if (input.value.trim()) resolve(input.value.trim(), false); });
+  $('#f').addEventListener('submit', (e) => { e.preventDefault(); guess(input.value.trim()); });
   startTimer();
+}
+
+// A wrong guess doesn't end the round: show it, clear the box, keep the clock running.
+function guess(raw) {
+  if (!raw || S.phase !== 'answer') return;
+  const p = S.prompts[S.i];
+  if (matchAnswer(p, raw)) return resolve(raw, false);
+  S.wrong.push(raw);
+  const input = $('#ans');
+  input.value = '';
+  input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake');
+  $('#nope').innerHTML = S.wrong.slice(-4).map((w) => `<span>✗ ${esc(w)}</span>`).join('');
 }
 
 function startTimer() {
@@ -132,7 +146,7 @@ function startTimer() {
     bar.style.width = `${(left / (SECONDS * 1000)) * 100}%`;
     bar.classList.toggle('low', left < 7000);
     secs.textContent = Math.ceil(left / 1000);
-    if (left <= 0) { resolve($('#ans')?.value.trim() || '', true); return; }
+    if (left <= 0) { const last = $('#ans')?.value.trim() || ''; resolve(last && matchAnswer(S.prompts[S.i], last) ? last : '', true); return; }
     timer = requestAnimationFrame(tick);
   };
   timer = requestAnimationFrame(tick);
@@ -148,9 +162,9 @@ async function resolve(raw, timedOut) {
   let tier = m ? m.tier : 0;
   let crowd = null;
 
-  if (S.mode === 'daily' && crowdOn() && raw) {
+  if (S.mode === 'daily' && crowdOn() && (raw || S.wrong.length)) {
     $('#f').classList.add('busy');
-    await recordAnswer(S.day, p.id, m ? m.id : null, raw);
+    await recordAnswer(S.day, p.id, m ? m.id : null, m ? raw : S.wrong.join(' | '));
     if (m) {
       crowd = await crowdShare(p.id, m.id);
       if (crowd) tier = tierFromShare(crowd.share);
@@ -158,7 +172,7 @@ async function resolve(raw, timedOut) {
   }
 
   const t = tier ? TIERS[tier] : MISS;
-  const pick = { q: p.q, id: p.id, raw, canon: m?.canon || null, tier, pts: t.pts, share: crowd?.share ?? null, deep: deepCuts(p, m?.canon) };
+  const pick = { q: p.q, id: p.id, raw, wrong: S.wrong.slice(), canon: m?.canon || null, tier, pts: t.pts, share: crowd?.share ?? null, deep: deepCuts(p, m?.canon) };
   S.picks.push(pick);
   S.total += t.pts;
   setDepth(S.total);
@@ -170,7 +184,7 @@ function feedback(pick, timedOut) {
   const t = pick.tier ? TIERS[pick.tier] : MISS;
   const why = pick.tier
     ? t.blurb
-    : (timedOut && !pick.raw ? "Time's up." : `"${esc(pick.raw)}" isn't on the list.`);
+    : `Time's up.${pick.wrong.length ? ` ${pick.wrong.length} guess${pick.wrong.length > 1 ? 'es' : ''} not on the list.` : ''}`;
   const last = S.i === ROUNDS - 1;
   app.innerHTML = `
     <section class="card game">
@@ -185,6 +199,7 @@ function feedback(pick, timedOut) {
         <div class="pts">+${t.pts}</div>
         ${pick.canon ? `<div class="canon">${esc(pick.canon)}</div>` : ''}
         <p>${why}</p>
+        ${pick.tier && pick.wrong.length ? `<p class="fine">Got it after ${pick.wrong.length} miss${pick.wrong.length > 1 ? 'es' : ''}</p>` : ''}
         ${pick.share != null ? `<p class="fine">${(pick.share * 100).toFixed(pick.share < 0.1 ? 1 : 0)}% of players said this</p>` : ''}
       </div>
       <button class="btn primary" id="next">${last ? 'See results' : 'Next prompt'} ⏎</button>
@@ -232,7 +247,7 @@ function results(r, revisit) {
         ${r.picks.map((p) => `
           <li class="t${p.tier}">
             <div class="rq">${esc(p.q)}</div>
-            <div class="ra">${p.tier ? TIERS[p.tier].emoji : MISS.emoji} ${esc(p.canon || p.raw || '—')} <b>+${p.pts}</b></div>
+            <div class="ra">${p.tier ? TIERS[p.tier].emoji : MISS.emoji} ${esc(p.canon || '—')} <b>+${p.pts}</b></div>
             ${p.deep?.length ? `<div class="rd">Deep cuts: ${p.deep.map(esc).join(', ')}</div>` : ''}
           </li>`).join('')}
       </ul>
