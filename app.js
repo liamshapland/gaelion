@@ -59,30 +59,30 @@ function todayKey() { return `gaelion:day:${today()}`; }
 // ---------- screens ----------
 function home() {
   stopTimer();
-  setDepth(0);
+  Scene.walkTo(0, { instant: true });
   const played = store.get(todayKey(), null);
   const stats = store.get('gaelion:stats', { played: 0, streak: 0, best: 0, last: null });
   const n = dayNumber(today());
   app.innerHTML = `
     <section class="card home">
       <h1 class="logo">${esc(CONFIG.name)}</h1>
-      <p class="tag">The daily Queen's trivia dive. Obvious answers float. Rare ones sink deep.</p>
+      <p class="tag">The daily Queen's trivia walk. Every point is a meter. A perfect game takes you from the JDUC all the way to Lake Ontario.</p>
       <ol class="rules">
         <li><b>${ROUNDS} prompts</b>, <b>${SECONDS} seconds</b> each. Wrong guess? Keep trying until the clock runs out.</li>
-        <li>Any correct answer scores, but <b>rarer answers score more</b>.</li>
-        <li>Everyone gets the same dive each day. A new one drops at midnight Kingston time.</li>
+        <li>Any correct answer moves you forward, but <b>rarer answers go further</b>.</li>
+        <li>Everyone gets the same prompts each day. A new one drops at midnight Kingston time.</li>
       </ol>
       <div class="tiers">
-        ${[1, 2, 3, 4].map((t) => `<span class="pill t${t}">${TIERS[t].emoji} ${TIERS[t].name} <i>${TIERS[t].pts}</i></span>`).join('')}
+        ${[1, 2, 3, 4].map((t) => `<span class="pill t${t}">${TIERS[t].emoji} ${TIERS[t].name} <i>${TIERS[t].pts} m</i></span>`).join('')}
       </div>
       ${played
         ? `<button class="btn primary" id="see">See today's results (#${n})</button>`
-        : `<button class="btn primary" id="daily">Dive #${n}</button>`}
-      <button class="btn ghost" id="practice">Practice dive (unlimited)</button>
+        : `<button class="btn primary" id="daily">Walk #${n}</button>`}
+      <button class="btn ghost" id="practice">Practice walk (unlimited)</button>
       <div class="stats">
         <div><b>${stats.played}</b><span>played</span></div>
         <div><b>${stats.streak}</b><span>streak</span></div>
-        <div><b>${stats.best}</b><span>best</span></div>
+        <div><b>${stats.best} m</b><span>best</span></div>
       </div>
       ${crowdOn() ? '<p class="fine">Rarity is based on what other Queen\'s players answered.</p>' : ''}
     </section>`;
@@ -106,14 +106,14 @@ function showPrompt() {
   app.innerHTML = `
     <section class="card game">
       <div class="top">
-        <span>${S.mode === 'daily' ? `Dive #${S.n}` : 'Practice'} · ${S.i + 1}/${ROUNDS}</span>
-        <span class="score">${S.total} pts</span>
+        <span>${S.mode === 'daily' ? `Walk #${S.n}` : 'Practice'} · ${S.i + 1}/${ROUNDS}</span>
+        <span class="score">${S.total} m</span>
       </div>
       <div class="timer"><div class="bar" id="bar"></div></div>
       <h2 class="prompt">${esc(p.q)}</h2>
       <form id="f" autocomplete="off">
         <input id="ans" maxlength="60" placeholder="Type your answer…" autocapitalize="off" spellcheck="false" />
-        <button class="btn primary" type="submit">Dive</button>
+        <button class="btn primary" type="submit">Go</button>
       </form>
       <div id="nope" class="nope" aria-live="polite"></div>
       <div id="secs" class="secs">${SECONDS}</div>
@@ -175,7 +175,7 @@ async function resolve(raw, timedOut) {
   const pick = { q: p.q, id: p.id, raw, wrong: S.wrong.slice(), canon: m?.canon || null, tier, pts: t.pts, share: crowd?.share ?? null, deep: deepCuts(p, m?.canon) };
   S.picks.push(pick);
   S.total += t.pts;
-  setDepth(S.total);
+  pick.passed = Scene.walkTo(S.total).passed;
   feedback(pick, timedOut);
 }
 
@@ -189,17 +189,18 @@ function feedback(pick, timedOut) {
   app.innerHTML = `
     <section class="card game">
       <div class="top">
-        <span>${S.mode === 'daily' ? `Dive #${S.n}` : 'Practice'} · ${S.i + 1}/${ROUNDS}</span>
-        <span class="score">${S.total} pts</span>
+        <span>${S.mode === 'daily' ? `Walk #${S.n}` : 'Practice'} · ${S.i + 1}/${ROUNDS}</span>
+        <span class="score">${S.total} m</span>
       </div>
       <h2 class="prompt small">${esc(pick.q)}</h2>
       <div class="verdict t${pick.tier}">
         <div class="emoji">${t.emoji}</div>
         <div class="tname">${t.name}</div>
-        <div class="pts">+${t.pts}</div>
+        <div class="pts">+${t.pts} m</div>
         ${pick.canon ? `<div class="canon">${esc(pick.canon)}</div>` : ''}
         <p>${why}</p>
         ${pick.tier && pick.wrong.length ? `<p class="fine">Got it after ${pick.wrong.length} miss${pick.wrong.length > 1 ? 'es' : ''}</p>` : ''}
+        ${pick.passed?.length ? `<p class="passed">📍 You walked past ${pick.passed.map(esc).join(' and ')}</p>` : ''}
         ${pick.share != null ? `<p class="fine">${(pick.share * 100).toFixed(pick.share < 0.1 ? 1 : 0)}% of players said this</p>` : ''}
       </div>
       <button class="btn primary" id="next">${last ? 'See results' : 'Next prompt'} ⏎</button>
@@ -230,29 +231,30 @@ function shareText(r) {
   const grid = r.picks.map((p) => (p.tier ? TIERS[p.tier].emoji : MISS.emoji)).join('');
   const url = CONFIG.shareUrl || location.href.split('#')[0].split('?')[0];
   const head = r.mode === 'daily' ? `${CONFIG.name} #${r.n}` : `${CONFIG.name} practice`;
-  return `${head} · ${r.total} pts\n${grid}\n${url}`;
+  return `${head} · walked ${r.total} m${where(r.total) ? ` to ${where(r.total)}` : ''}\n${grid}\n${url}`;
 }
 
 function results(r, revisit) {
   stopTimer();
   S = null;
-  setDepth(r.total);
+  Scene.walkTo(r.total, { instant: revisit });
   app.innerHTML = `
     <section class="card results">
       <h1 class="logo sm">${esc(CONFIG.name)}</h1>
-      <div class="big">${r.total}<span>pts</span></div>
+      <div class="big">${r.total}<span>m</span></div>
+      ${where(r.total) ? `<p class="tag">You made it to <b>${esc(where(r.total))}</b>${r.total >= Scene.MAX_M ? ' 🌊' : ''}</p>` : ''}
       <div class="grid">${r.picks.map((p) => (p.tier ? TIERS[p.tier].emoji : MISS.emoji)).join('')}</div>
       <button class="btn primary" id="share">Share</button>
       <ul class="recap">
         ${r.picks.map((p) => `
           <li class="t${p.tier}">
             <div class="rq">${esc(p.q)}</div>
-            <div class="ra">${p.tier ? TIERS[p.tier].emoji : MISS.emoji} ${esc(p.canon || '—')} <b>+${p.pts}</b></div>
+            <div class="ra">${p.tier ? TIERS[p.tier].emoji : MISS.emoji} ${esc(p.canon || '—')} <b>+${p.pts} m</b></div>
             ${p.deep?.length ? `<div class="rd">Deep cuts: ${p.deep.map(esc).join(', ')}</div>` : ''}
           </li>`).join('')}
       </ul>
       ${r.mode === 'daily' ? '<p class="fine" id="countdown"></p>' : ''}
-      <button class="btn ghost" id="again">Practice dive</button>
+      <button class="btn ghost" id="again">Practice walk</button>
       <button class="btn ghost" id="home">Home</button>
     </section>`;
   $('#share').addEventListener('click', async () => {
@@ -274,19 +276,20 @@ function countdown() {
   const fmt = (n) => String(n).padStart(2, '0');
   const tick = () => {
     if (!document.body.contains(el)) return;
-    if (today() !== startDay) { el.innerHTML = 'A new dive is ready! <a href="">Play</a>'; return; }
+    if (today() !== startDay) { el.innerHTML = 'A new walk is ready! <a href="">Play</a>'; return; }
     const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: TIMEZONE, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
       .formatToParts(new Date()).map((x) => [x.type, Number(x.value)]));
     const left = 86400 - (parts.hour * 3600 + parts.minute * 60 + parts.second);
-    el.textContent = `Next dive in ${fmt(Math.floor(left / 3600))}:${fmt(Math.floor((left % 3600) / 60))}:${fmt(left % 60)}`;
+    el.textContent = `Next walk in ${fmt(Math.floor(left / 3600))}:${fmt(Math.floor((left % 3600) / 60))}:${fmt(left % 60)}`;
     setTimeout(tick, 1000);
   };
   tick();
 }
 
-// Background gets darker as you dive deeper.
-function setDepth(pts) {
-  document.documentElement.style.setProperty('--depth', Math.min(1, pts / 500).toFixed(3));
+// Last landmark reached at a given distance.
+function where(m) {
+  const reached = Scene.LANDMARKS.filter((l) => l.m <= m && l.m > 0);
+  return reached.length ? reached[reached.length - 1].name : '';
 }
 
 // Enter advances from the feedback screen.
