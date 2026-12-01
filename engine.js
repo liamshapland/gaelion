@@ -1,22 +1,22 @@
 // Pure game logic: answer matching, daily prompt selection, scoring.
 // No DOM access here, so it can be tested in Node.
 
-export const TIERS = {
+const TIERS = {
   1: { name: 'Frosh', pts: 10, emoji: '🟨', blurb: 'Everyone said that.' },
   2: { name: 'Upper Year', pts: 30, emoji: '🟦', blurb: 'Solid. Not everyone thought of it.' },
   3: { name: 'Alumni', pts: 60, emoji: '🟥', blurb: 'Deep cut. You know your stuff.' },
   4: { name: 'One in a Gael', pts: 100, emoji: '🌟', blurb: 'Hardly anyone found this one.' },
 };
-export const MISS = { name: 'Miss', pts: 0, emoji: '⬛' };
-export const ROUNDS = 7;
-export const QUEENS_PER_DAY = 4;
-export const SECONDS = 25;
-export const LAUNCH_DAY = '2026-12-01';
-export const TIMEZONE = 'America/Toronto';
+const MISS = { name: 'Miss', pts: 0, emoji: '⬛' };
+const ROUNDS = 7;
+const QUEENS_PER_DAY = 4;
+const SECONDS = 25;
+const LAUNCH_DAY = '2026-12-01';
+const TIMEZONE = 'America/Toronto';
 
 const STOP = new Set(['the', 'hall', 'house', 'street', 'st', 'avenue', 'ave', 'library', 'centre', 'center', 'building']);
 
-export function normalize(s) {
+function normalize(s) {
   return String(s)
     .toLowerCase()
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -29,13 +29,13 @@ export function normalize(s) {
 }
 
 // Comparison key: normalized, filler words dropped, spaces removed.
-export function key(s) {
+function key(s) {
   const n = normalize(s);
   const words = n.split(' ').filter((w) => w && !STOP.has(w));
   return (words.length ? words.join('') : n.replace(/ /g, ''));
 }
 
-export function slug(s) {
+function slug(s) {
   return normalize(s).replace(/ /g, '-');
 }
 
@@ -58,7 +58,7 @@ function lev(a, b) {
 const allowedTypos = (len) => (len >= 9 ? 2 : len >= 5 ? 1 : 0);
 
 const indexCache = new Map();
-export function answerIndex(prompt) {
+function answerIndex(prompt) {
   if (indexCache.has(prompt.id)) return indexCache.get(prompt.id);
   const entries = [];
   for (const t of [1, 2, 3, 4]) {
@@ -75,7 +75,7 @@ export function answerIndex(prompt) {
 }
 
 // Returns { id, canon, tier } or null.
-export function matchAnswer(prompt, raw) {
+function matchAnswer(prompt, raw) {
   const k = key(raw || '');
   if (!k) return null;
   const entries = answerIndex(prompt);
@@ -95,7 +95,7 @@ export function matchAnswer(prompt, raw) {
 }
 
 // Rarity tier from crowd share (0..1).
-export function tierFromShare(p) {
+function tierFromShare(p) {
   if (p >= 0.15) return 1;
   if (p >= 0.05) return 2;
   if (p >= 0.015) return 3;
@@ -103,11 +103,11 @@ export function tierFromShare(p) {
 }
 
 // ---------- Daily selection ----------
-export function dayString(date = new Date()) {
+function dayString(date = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 }
 
-export function dayNumber(ds) {
+function dayNumber(ds) {
   const toUTC = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
   return Math.round((toUTC(ds) - toUTC(LAUNCH_DAY)) / 864e5) + 1;
 }
@@ -123,7 +123,7 @@ function rng(seed) {
   };
 }
 
-export function shuffle(arr, rand = Math.random) {
+function shuffle(arr, rand = Math.random) {
   const a = arr.slice();
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
@@ -134,7 +134,7 @@ export function shuffle(arr, rand = Math.random) {
 
 // Each pool is shuffled once with a fixed seed and walked through in order,
 // so a prompt doesn't come back until the whole pool has been used.
-export function dailyPrompts(prompts, n) {
+function dailyPrompts(prompts, n) {
   const take = (pool, count, offset) => {
     const out = [];
     for (let i = 0; i < count; i++) out.push(pool[(((offset + i) % pool.length) + pool.length) % pool.length]);
@@ -148,12 +148,12 @@ export function dailyPrompts(prompts, n) {
   return shuffle(picked, rng(n * 7919 + 13));
 }
 
-export function practicePrompts(prompts) {
+function practicePrompts(prompts) {
   return shuffle(prompts).slice(0, ROUNDS);
 }
 
 // A few of the deepest answers, revealed after the game.
-export function deepCuts(prompt, exclude, count = 3) {
+function deepCuts(prompt, exclude, count = 3) {
   const pool = [...(prompt.tiers[4] || []), ...(prompt.tiers[3] || [])]
     .map((l) => l.split('|')[0])
     .filter((c) => c !== exclude);

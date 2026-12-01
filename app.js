@@ -1,9 +1,5 @@
-import { PROMPTS } from './prompts.js';
-import { CONFIG } from './config.js';
-import {
-  TIERS, MISS, ROUNDS, SECONDS, matchAnswer, tierFromShare, dayString, dayNumber,
-  dailyPrompts, practicePrompts, deepCuts,
-} from './engine.js';
+// Gaelion UI. Loaded as a classic script after config.js, prompts.js and engine.js,
+// so it works both on GitHub Pages and when index.html is opened directly.
 
 const $ = (sel) => document.querySelector(sel);
 const app = $('#app');
@@ -198,7 +194,7 @@ function feedback(pick, timedOut) {
 }
 
 function next() {
-  if (S.phase !== 'feedback') return;
+  if (!S || S.phase !== 'feedback') return;
   S.i += 1;
   if (S.i < ROUNDS) return showPrompt();
   const result = { n: S.n, day: S.day, mode: S.mode, total: S.total, picks: S.picks };
@@ -264,9 +260,8 @@ function countdown() {
   const tick = () => {
     if (!document.body.contains(el)) return;
     if (today() !== startDay) { el.innerHTML = 'A new dive is ready! <a href="">Play</a>'; return; }
-    const now = new Date();
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
-      .formatToParts(now).map((x) => [x.type, Number(x.value)]));
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: TIMEZONE, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date()).map((x) => [x.type, Number(x.value)]));
     const left = 86400 - (parts.hour * 3600 + parts.minute * 60 + parts.second);
     el.textContent = `Next dive in ${fmt(Math.floor(left / 3600))}:${fmt(Math.floor((left % 3600) / 60))}:${fmt(left % 60)}`;
     setTimeout(tick, 1000);

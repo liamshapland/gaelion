@@ -72,12 +72,13 @@ Everything lives in `js/prompts.js`:
 
 ## 4. Test locally
 
-ES modules don't load from `file://`, so serve the folder:
+Just double-click `index.html`. Or run the checks:
 
 ```bash
-python -m http.server 8000   # then open http://localhost:8000
 node tests/engine.test.mjs   # answer matching + prompt bank checks
 ```
+
+If you only see a blue screen with "Loading…", the `js` folder isn't next to `index.html`.
 
 ## Notes
 

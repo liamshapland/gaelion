@@ -1,6 +1,10 @@
-import { PROMPTS } from '../js/prompts.js';
-import { matchAnswer, answerIndex, dailyPrompts, dayNumber, key } from '../js/engine.js';
+// The game files are classic browser scripts, so load them into one shared context.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+const ctx = vm.createContext({ console });
+for (const f of ['prompts.js', 'engine.js']) vm.runInContext(readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8'), ctx);
+const { PROMPTS, matchAnswer, answerIndex, dailyPrompts, dayNumber } = vm.runInContext('({ PROMPTS, matchAnswer, answerIndex, dailyPrompts, dayNumber })', ctx);
 
 let problems = 0;
 const ids = new Set();

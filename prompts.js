@@ -6,7 +6,7 @@
 // punctuation, small typos, and words like "the", "hall", "street", "library".
 // cat: "queens" prompts fill 4 of the 7 daily slots, "other" fill the other 3.
 
-export const PROMPTS = [
+const PROMPTS = [
   // ---------------- Queen's & Kingston ----------------
   {
     id: 'residence', cat: 'queens', q: "Name a Queen's residence",

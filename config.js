@@ -6,7 +6,7 @@
 // The anon/publishable key is meant to be public; never put the
 // service_role / secret key here.
 
-export const CONFIG = {
+const CONFIG = {
   name: 'Gaelion',
   supabaseUrl: '',      // e.g. 'https://abcdefgh.supabase.co'
   supabaseAnonKey: '',  // e.g. 'sb_publishable_...' or the legacy anon JWT
